@@ -2,12 +2,29 @@
 // We'll create this .env file next! It holds sensitive data like passwords or special keys.
 require('dotenv').config();
 
+const mongoose = require('mongoose');
+
+// Function to connect to the database
+const connectDB = async () => {
+    try {
+        const conn = await mongoose.connect(process.env.MONGO_URI);
+        console.log(`MongoDB Connected: ${conn.connection.host}`);
+    } catch (error) {
+        console.error(`Error: ${error.message}`);
+        process.exit(1);
+    }
+};
+
+// Call the function to connect
+connectDB();
+
+
 // Now, we bring in the Express library. Think of 'require' like 'importing' a tool.
 const express = require('express');
 
 // We create an 'app' instance of Express. This 'app' is our entire web application.
 const app = express();
-
+app.use(express.json());
 // We also bring in the 'cors' library.
 const cors = require('cors');
 
@@ -18,12 +35,23 @@ const cors = require('cors');
 // This middleware tells Express to automatically parse incoming JSON data in requests.
 // For example, if our mobile app sends data like {"name": "product1", "price": 100},
 // this line makes it easy for our server to read that data.
-app.use(express.json());
+
 
 // This middleware enables CORS (Cross-Origin Resource Sharing).
 // It's essential because our frontend (mobile/web app) will be running on a different
 // address/port than our backend server, and without this, browsers would block the communication.
 app.use(cors());
+// Import our route files
+const authRoutes = require('./routes/authRoutes');
+const productRoutes = require('./routes/productRoutes');
+// ... after other imports
+const salesRoutes = require('./routes/salesRoutes');
+
+// Use the routes for their respective API paths
+app.use('/api/auth', authRoutes);
+app.use('/api/products', productRoutes);
+// ... after other app.use() statements
+app.use('/api/sales', salesRoutes);
 
 // --- Server Configuration ---
 
