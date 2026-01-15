@@ -23,6 +23,31 @@ const saleSchema = mongoose.Schema(
             type: Number,
             required: true,
         },
+        customerName: {
+            type: String,
+            default: null,
+        },
+        paymentMethod: {
+            type: String,
+            enum: ['Cash', 'Credit'],
+            default: 'Cash',
+        },
+        isPaid: {
+            type: Boolean,
+            default: true,
+        },
+        receiptId: {
+            type: String,
+            required: true,
+            unique: true,
+        },
+        printed: {
+            type: Boolean,
+            default: false,
+        },
+        receiptNumber: {
+            type: String,
+        },
     },
     {
         timestamps: true,

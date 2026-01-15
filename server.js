@@ -3,30 +3,28 @@
 require('dotenv').config();
 
 const mongoose = require('mongoose');
+const express = require('express');
+const cors = require('cors');
 
-// Function to connect to the database
+const app = express();
+
+// --- Database Connection (Cached for Serverless) ---
+let cachedDb = null;
+
 const connectDB = async () => {
+    if (cachedDb) {
+        return cachedDb;
+    }
     try {
         const conn = await mongoose.connect(process.env.MONGO_URI);
         console.log(`MongoDB Connected: ${conn.connection.host}`);
+        cachedDb = conn;
+        return conn;
     } catch (error) {
         console.error(`Error: ${error.message}`);
-        process.exit(1);
+        process.exit(1); // Keep this for local dev errors
     }
 };
-
-// Call the function to connect
-connectDB();
-
-
-// Now, we bring in the Express library. Think of 'require' like 'importing' a tool.
-const express = require('express');
-
-// We create an 'app' instance of Express. This 'app' is our entire web application.
-const app = express();
-app.use(express.json());
-// We also bring in the 'cors' library.
-const cors = require('cors');
 
 // --- Middleware Section ---
 // Middleware are functions that run for every incoming request to our server.
@@ -35,23 +33,31 @@ const cors = require('cors');
 // This middleware tells Express to automatically parse incoming JSON data in requests.
 // For example, if our mobile app sends data like {"name": "product1", "price": 100},
 // this line makes it easy for our server to read that data.
+app.use(express.json());
 
 
 // This middleware enables CORS (Cross-Origin Resource Sharing).
 // It's essential because our frontend (mobile/web app) will be running on a different
 // address/port than our backend server, and without this, browsers would block the communication.
 app.use(cors());
+
+// Ensure DB is connected for every request (Serverless pattern)
+app.use(async (req, res, next) => {
+    await connectDB();
+    next();
+});
+
 // Import our route files
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
-// ... after other imports
 const salesRoutes = require('./routes/salesRoutes');
+const supplierReceiptRoutes = require('./routes/supplierReceiptRoutes');
 
 // Use the routes for their respective API paths
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
-// ... after other app.use() statements
 app.use('/api/sales', salesRoutes);
+app.use('/api/supplier-receipts', supplierReceiptRoutes);
 
 // --- Server Configuration ---
 
@@ -74,9 +80,16 @@ app.get('/', (req, res) => {
 
 // --- Start the Server! ---
 
-// This is the command that makes our Express 'app' start listening for incoming requests
-// on the specified PORT.
-app.listen(PORT, () => {
-    // Once the server starts, this message will be printed in our terminal.
-    console.log(`Server running on port ${PORT}`);
-});
+// Only listen if NOT running in Vercel (Vercel exports the app instead)
+if (require.main === module) {
+    // Connect to DB immediately for local dev
+    connectDB().then(() => {
+        app.listen(PORT, () => {
+            // Once the server starts, this message will be printed in our terminal.
+            console.log(`Server running on port ${PORT}`);
+        });
+    });
+}
+
+// Export for Vercel
+module.exports = app;
